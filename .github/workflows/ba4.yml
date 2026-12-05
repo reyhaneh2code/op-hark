@@ -74,7 +74,7 @@ jobs:
           sudo sed -i 's/^PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          cat .github/muse-ssh.pub >> ~/.ssh/authorized_keys
+          cat .github/hark-ssh.pub >> ~/.ssh/authorized_keys
           chmod 600 ~/.ssh/authorized_keys
           sudo systemctl restart ssh
           sudo systemctl enable ssh
@@ -155,7 +155,7 @@ jobs:
           echo "  >>> SSH & WEB SERVER ARE LIVE! <<<"
           echo "  Tailscale IP  : $TS_IP"
           echo "  Username      : runner"
-          echo "  SSH auth      : key only (muse-fleet), no password"
+          echo "  SSH auth      : key only (hark-op), no password"
           echo "  ------------------------------------------------"
           echo "  💻 SSH: ssh runner@$TS_IP"
           echo "  🌐 Web : http://$TS_IP:8000  (Laravel)"
