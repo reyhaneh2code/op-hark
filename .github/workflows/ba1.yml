@@ -143,24 +143,29 @@ jobs:
           sudo php composer-setup.php --install-dir=/usr/local/bin --filename=composer
           php -r "unlink('composer-setup.php');"
 
-      - name: 5. Connect Tailscale & Show Access Info
+      - name: 5. Connect NetBird & Show Access Info
         env:
-          TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+          NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
         run: |
-          curl -fsSL https://tailscale.com/install.sh | sh
-          sudo tailscale up --authkey="$TAILSCALE_AUTHKEY" --hostname="${{ env.WF_NAME }}" --accept-routes --accept-dns
+          curl -fsSL https://pkgs.netbird.io/install.sh | sh
+          sudo netbird up --setup-key "$NETBIRD_SETUP_KEY" --hostname "${{ env.WF_NAME }}"
 
-          TS_IP=$(sudo tailscale ip -4)
+          NB_IP=""
+          for i in $(seq 1 30); do
+            NB_IP=$(sudo netbird status --json 2>/dev/null | jq -r '.netbirdIp // empty' | cut -d/ -f1)
+            [ -n "$NB_IP" ] && break
+            sleep 2
+          done
           echo "=================================================="
           echo "  >>> SSH & WEB SERVER ARE LIVE! <<<"
-          echo "  Tailscale IP  : $TS_IP"
+          echo "  NetBird IP    : $NB_IP"
           echo "  Username      : runner"
           echo "  SSH auth      : key only (hark-op), no password"
           echo "  ------------------------------------------------"
-          echo "  💻 SSH: ssh runner@$TS_IP"
-          echo "  🌐 Web : http://$TS_IP:8000  (Laravel)"
-          echo "  🔀 9Router: http://$TS_IP:20128  (dashboard)"
-          echo "  🤖 OpenCode: http://$TS_IP:4096  (fixed password muse-ba, tailnet only)"
+          echo "  💻 SSH: ssh runner@$NB_IP"
+          echo "  🌐 Web : http://$NB_IP:8000  (Laravel)"
+          echo "  🔀 9Router: http://$NB_IP:20128  (dashboard)"
+          echo "  🤖 OpenCode: http://$NB_IP:4096  (fixed password muse-ba, NetBird only)"
           echo "  💾 Project: /home/runner/h-dashboard"
           echo "=================================================="
 
@@ -1041,13 +1046,13 @@ jobs:
           PYEOF3
 
           # 5. Start opencode serve in the background on 0.0.0.0:4096 so it
-          #    is reachable over Tailscale. Fixed password muse-ba (not a
-          #    secret, muse-op af fleet); access is tailnet-only.
+          #    is reachable over NetBird. Fixed password muse-ba (not a
+          #    secret, muse-op af fleet); access is NetBird-only.
           cd /home/runner/h-dashboard
           nohup opencode serve --hostname 0.0.0.0 --port 4096 > /tmp/opencode.log 2>&1 &
           sleep 6
           if curl -fsS -u "opencode:${OPENCODE_SERVER_PASSWORD}" http://localhost:4096/api/info > /dev/null 2>&1; then
-            echo '✅ opencode serve is live on http://localhost:4096 (fixed password muse-ba, tailnet only)'
+            echo '✅ opencode serve is live on http://localhost:4096 (fixed password muse-ba, NetBird only)'
           else
             echo '⚠️ opencode serve did not come up — check /tmp/opencode.log'
           fi
@@ -1136,8 +1141,8 @@ jobs:
           echo '::warning::9router db backup failed after 3 attempts — the live db died with this runner'
           exit 0
 
-      - name: 16. Tailscale Logout (cleanup on shutdown)
+      - name: 16. NetBird Down (cleanup on shutdown)
         if: always()
         run: |
-          sudo tailscale logout || true
-          echo "✅ Tailscale logout executed — hostname freed"
+          sudo netbird down || true
+          echo "✅ NetBird disconnected (ephemeral peer is removed automatically)"
